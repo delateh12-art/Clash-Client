@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26-intel
+    runs-on: xcode-27
 
     env:
       GOTOOLCHAIN: auto
@@ -32,6 +32,11 @@ jobs:
             echo "Xcode 27 or later is required"
             exit 1
           }
+
+      - name: Check runner architecture
+        run: |
+          uname -m
+          xcodebuild -version
 
       - name: Install XcodeGen
         run: |
