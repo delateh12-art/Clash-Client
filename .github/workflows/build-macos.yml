@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-26-intel
 
     env:
       GOTOOLCHAIN: auto
@@ -21,7 +21,8 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.26.0'
+          go-version: '1.26.12'
+          cache: false
 
       - name: Check Xcode
         run: |
@@ -62,10 +63,13 @@ jobs:
 
       - name: Verify Intel architecture
         run: |
-          APP="build/Build/Products/Release/Clash.app"
-          test -d "$APP"
-          file "$APP/Contents/MacOS/"*
-          lipo -archs "$APP/Contents/MacOS/"*
+          PRODUCTS="build/Build/Products/Release"
+          APP="$(find "$PRODUCTS" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$APP"
+          EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")
+          BINARY="$APP/Contents/MacOS/$EXECUTABLE"
+          file "$BINARY"
+          lipo -verify_arch x86_64 "$BINARY"
 
       - name: Upload build
         uses: actions/upload-artifact@v4
