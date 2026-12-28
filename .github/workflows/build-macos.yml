@@ -1,0 +1,75 @@
+
+name: Build Clash for Intel Mac
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+
+    env:
+      GOTOOLCHAIN: auto
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.0'
+
+      - name: Check Xcode
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcodebuild -version | grep -q 'Xcode 27.' || {
+            echo "Xcode 27 or later is required"
+            exit 1
+          }
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Prepare project
+        run: |
+          python3 -m venv .build/python-env
+          source .build/python-env/bin/activate
+          python3 -m pip install PyYAML
+          python3 scripts/bootstrap.py
+          python3 scripts/configure.py
+
+      - name: Build macOS Intel
+        run: |
+          xcodebuild \
+            -project apple/ClashClient/ClashClient.xcodeproj \
+            -scheme ClashmacOS \
+            -configuration Release \
+            -destination 'platform=macOS' \
+            -derivedDataPath build \
+            ARCHS=x86_64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Verify Intel architecture
+        run: |
+          APP="build/Build/Products/Release/Clash.app"
+          test -d "$APP"
+          file "$APP/Contents/MacOS/"*
+          lipo -archs "$APP/Contents/MacOS/"*
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Clash-macOS-Intel
+          path: build/Build/Products/Release/
+          if-no-files-found: error
